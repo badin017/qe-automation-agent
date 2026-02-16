@@ -1,0 +1,218 @@
+<div class="page">
+  <!-- Page Header -->
+  <header class="page-header">
+    <h1 class="page-header__title">
+      <mat-icon class="page-header__icon">science</mat-icon>
+      Test Scenario Generator
+    </h1>
+    <p class="page-header__subtitle">
+      Input your requirements and receive AI-generated test scenarios across smoke, functional, regression, performance, and sanity categories.
+    </p>
+  </header>
+
+  <!-- Two-column layout -->
+  <div class="generator-layout">
+    <!-- LEFT COLUMN: Input Form -->
+    <div class="generator-form-column">
+      <mat-card class="form-card">
+        <mat-card-header>
+          <mat-card-title>Requirements Input</mat-card-title>
+          <mat-card-subtitle>Describe the feature or module to generate test cases</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <form class="generator-form" (ngSubmit)="generateTests()">
+            <mat-form-field appearance="outline" class="form-field">
+              <mat-label>Application Name</mat-label>
+              <input matInput [(ngModel)]="applicationName" name="applicationName" placeholder="e.g. E-Commerce Platform" required />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="form-field">
+              <mat-label>Module Name</mat-label>
+              <input matInput [(ngModel)]="moduleName" name="moduleName" placeholder="e.g. Checkout, User Auth" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="form-field form-field--textarea">
+              <mat-label>Requirements</mat-label>
+              <textarea matInput [(ngModel)]="requirements" name="requirements" rows="8"
+                placeholder="Example:&#10;• User can add items to cart&#10;• Apply coupon codes at checkout&#10;• Calculate tax based on location&#10;• Support multiple payment methods"></textarea>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="form-field form-field--textarea">
+              <mat-label>Additional Context (optional)</mat-label>
+              <textarea matInput [(ngModel)]="additionalContext" name="additionalContext" rows="4"
+                placeholder="Any extra context, constraints, or acceptance criteria..."></textarea>
+            </mat-form-field>
+
+            <div class="form-actions">
+              <button mat-flat-button color="primary" type="submit" [disabled]="isLoading || !requirements?.trim() || !applicationName?.trim()">
+                <mat-spinner *ngIf="isLoading" diameter="20" class="btn-spinner"></mat-spinner>
+                <mat-icon *ngIf="!isLoading">auto_awesome</mat-icon>
+                {{ isLoading ? 'Generating...' : 'Generate Tests' }}
+              </button>
+              <button mat-stroked-button type="button" (click)="clearResults()" [disabled]="!generatedResponse">
+                <mat-icon>clear_all</mat-icon>
+                Clear
+              </button>
+            </div>
+          </form>
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    <!-- RIGHT COLUMN: Results -->
+    <!-- Skeleton Loader while loading -->
+    <div class="generator-results-column" *ngIf="isLoading && !generatedResponse">
+      <div class="skeleton-card">
+        <div class="skeleton skeleton--title"></div>
+        <div class="skeleton skeleton--text"></div>
+        <div class="skeleton-badges">
+          <div class="skeleton skeleton--badge"></div>
+          <div class="skeleton skeleton--badge"></div>
+          <div class="skeleton skeleton--badge"></div>
+        </div>
+      </div>
+      <div class="skeleton-card" *ngFor="let n of [1,2,3]">
+        <div class="skeleton skeleton--title-sm"></div>
+        <div class="skeleton skeleton--text"></div>
+        <div class="skeleton skeleton--text-short"></div>
+      </div>
+    </div>
+
+    <!-- Error Card -->
+    <div class="error-card" *ngIf="errorMessage && !isLoading">
+      <div class="error-card__icon">
+        <mat-icon>error_outline</mat-icon>
+      </div>
+      <div class="error-card__content">
+        <h3 class="error-card__title">Generation Failed</h3>
+        <p class="error-card__message">{{ errorMessage }}</p>
+      </div>
+      <button mat-flat-button color="primary" class="error-card__retry" (click)="retryGenerate()">
+        <mat-icon>refresh</mat-icon>
+        Retry
+      </button>
+    </div>
+
+    <div class="generator-results-column" *ngIf="generatedResponse">
+      <!-- Success Banner -->
+      <div class="success-banner" *ngIf="showSuccess">
+        <mat-icon>check_circle</mat-icon>
+        <span>Successfully generated {{ generatedResponse.scenarios?.length ?? 0 }} test scenarios</span>
+      </div>
+
+      <!-- Summary Card -->
+      <mat-card class="summary-card">
+        <mat-card-header>
+          <mat-card-title>Summary</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <p class="summary-text">{{ generatedResponse.summary }}</p>
+          <div class="category-badges">
+            <span class="category-badge category-badge--smoke" *ngIf="getCategoryCount('Smoke') > 0">
+              Smoke: {{ getCategoryCount('Smoke') }}
+            </span>
+            <span class="category-badge category-badge--functional" *ngIf="getCategoryCount('Functional') > 0">
+              Functional: {{ getCategoryCount('Functional') }}
+            </span>
+            <span class="category-badge category-badge--regression" *ngIf="getCategoryCount('Regression') > 0">
+              Regression: {{ getCategoryCount('Regression') }}
+            </span>
+            <span class="category-badge category-badge--performance" *ngIf="getCategoryCount('Performance') > 0">
+              Performance: {{ getCategoryCount('Performance') }}
+            </span>
+            <span class="category-badge category-badge--sanity" *ngIf="getCategoryCount('Sanity') > 0">
+              Sanity: {{ getCategoryCount('Sanity') }}
+            </span>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <!-- Category Filter Chips -->
+      <mat-chip-set class="filter-chips" aria-label="Category filter">
+        <mat-chip-option *ngFor="let cat of categories"
+          [selected]="selectedCategory === cat"
+          [disabled]="getCategoryCount(cat) === 0 && cat !== 'All'"
+          (click)="filterByCategory(cat)">
+          {{ cat }}
+          <span class="filter-chip__count">({{ getCategoryCount(cat) }})</span>
+        </mat-chip-option>
+      </mat-chip-set>
+
+      <!-- Scenario Cards -->
+      <div class="scenario-list">
+        <mat-card *ngFor="let scenario of getFilteredScenarios(); trackBy: trackByScenarioId" 
+          class="scenario-card scenario-card--{{ scenario.category?.toLowerCase() || 'default' }}">
+          <mat-card-header>
+            <mat-card-title class="scenario-title">
+              <span class="priority-badge priority-badge--{{ scenario.priority?.toLowerCase() || 'medium' }}">
+                {{ scenario.priority || 'Medium' }}
+              </span>
+              {{ scenario.title }}
+            </mat-card-title>
+            <mat-card-subtitle>
+              <mat-chip-set>
+                <mat-chip class="category-chip category-chip--{{ scenario.category?.toLowerCase() || 'default' }}">
+                  {{ scenario.category || 'N/A' }}
+                </mat-chip>
+              </mat-chip-set>
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <p class="scenario-description">{{ scenario.description }}</p>
+
+            <!-- Expandable Steps -->
+            <div class="scenario-steps" *ngIf="scenario.steps?.length">
+              <button mat-button class="steps-toggle" (click)="toggleSteps(scenario)">
+                <mat-icon>{{ isExpanded(scenario) ? 'expand_less' : 'expand_more' }}</mat-icon>
+                Steps ({{ scenario.steps.length }})
+              </button>
+              <ol class="steps-list" *ngIf="isExpanded(scenario)">
+                <li *ngFor="let step of scenario.steps">{{ step }}</li>
+              </ol>
+            </div>
+
+            <div class="expected-result" *ngIf="scenario.expectedResult">
+              <strong>Expected Result:</strong> {{ scenario.expectedResult }}
+            </div>
+
+            <mat-chip-set class="scenario-tags" *ngIf="scenario.tags?.length">
+              <mat-chip *ngFor="let tag of scenario.tags" class="tag-chip">{{ tag }}</mat-chip>
+            </mat-chip-set>
+
+            <button mat-icon-button class="copy-btn" matTooltip="Copy to clipboard"
+              (click)="copyToClipboard(getScenarioCopyText(scenario))">
+              <mat-icon>content_copy</mat-icon>
+            </button>
+          </mat-card-content>
+        </mat-card>
+      </div>
+
+      <!-- Export Buttons -->
+      <div class="export-actions">
+        <button mat-stroked-button (click)="exportTests('csv')" [disabled]="getFilteredScenarios().length === 0">
+          <mat-icon>table_chart</mat-icon>
+          Export CSV
+        </button>
+        <button mat-stroked-button (click)="exportTests('json')" [disabled]="getFilteredScenarios().length === 0">
+          <mat-icon>code</mat-icon>
+          Export JSON
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay (covers form when generating) -->
+  <div class="loading-overlay" *ngIf="isLoading">
+    <mat-spinner diameter="48"></mat-spinner>
+    <div class="loading-steps">
+      <p class="loading-step" *ngFor="let step of loadingSteps; let i = index"
+        [class.loading-step--active]="i === loadingStep"
+        [class.loading-step--done]="i < loadingStep">
+        <mat-icon *ngIf="i < loadingStep">check_circle</mat-icon>
+        <span class="loading-dot" *ngIf="i === loadingStep"></span>
+        <mat-icon *ngIf="i > loadingStep" class="loading-step__pending">radio_button_unchecked</mat-icon>
+        {{ step }}
+      </p>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,231 @@
+// ============================================================
+// Settings Component — QE AI Tool
+// ============================================================
+// Dark theme consistent with global styles
+
+.settings {
+  min-height: 100%;
+  padding-bottom: 48px;
+}
+
+// ---------- Header ----------
+.settings__header {
+  margin-bottom: 32px;
+}
+
+.settings__title {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+
+.settings__subtitle {
+  font-size: 1rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+  margin: 0;
+}
+
+// ---------- Content ----------
+.settings__content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 640px;
+}
+
+// ---------- Cards ----------
+.settings-card {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+
+  ::ng-deep .mat-mdc-card-header {
+    padding: 20px 24px 0;
+  }
+
+  ::ng-deep .mat-mdc-card-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+
+    mat-icon {
+      font-size: 22px;
+      width: 22px;
+      height: 22px;
+      color: var(--accent-primary);
+    }
+  }
+
+  ::ng-deep .mat-mdc-card-content {
+    padding: 20px 24px 24px;
+  }
+}
+
+.settings-card__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// ---------- Form Fields ----------
+.settings-field {
+  width: 100%;
+
+  &--full {
+    max-width: 100%;
+  }
+
+  &--row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  &--toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+  }
+}
+
+.settings-field__label {
+  font-size: 1rem;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+// Password field with toggle
+::ng-deep .settings-field--full .mat-mdc-form-field {
+  width: 100%;
+}
+
+::ng-deep .mat-mdc-form-field .mat-icon-button[matSuffix] {
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--accent-primary);
+  }
+}
+
+// ---------- Connection Status ----------
+.connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.connection-status__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  animation: statusPulse 2s ease-in-out infinite;
+}
+
+.connection-status--connected .connection-status__dot {
+  background: var(--success);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
+}
+
+.connection-status--disconnected .connection-status__dot {
+  background: var(--error);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+}
+
+.connection-status--checking .connection-status__dot {
+  background: var(--warning);
+  animation: statusPulse 0.8s ease-in-out infinite;
+}
+
+@keyframes statusPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+// ---------- Toggle Styling ----------
+::ng-deep .mat-mdc-slide-toggle {
+  .mdc-switch--selected .mdc-switch__handle::after {
+    background-color: var(--accent-primary);
+  }
+
+  .mdc-switch__track::after {
+    background-color: var(--bg-input);
+    border: 1px solid var(--border-color);
+  }
+}
+
+// ---------- Actions ----------
+.settings__actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.settings__spinner {
+  display: inline-block;
+  margin-right: 4px;
+}
+
+// ---------- About Card ----------
+.about-content {
+  color: var(--text-secondary);
+
+  &__name {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0 0 4px 0;
+  }
+
+  &__version {
+    font-size: 0.9rem;
+    color: var(--text-tertiary);
+    margin: 0 0 12px 0;
+  }
+
+  &__description {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    margin: 0 0 16px 0;
+  }
+
+  &__label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 16px 0 8px 0;
+  }
+
+  &__frameworks {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 0.9rem;
+    line-height: 1.8;
+    color: var(--text-secondary);
+  }
+}
+
+::ng-deep .about-content mat-divider {
+  margin: 16px 0;
+  border-color: var(--border-color);
+}

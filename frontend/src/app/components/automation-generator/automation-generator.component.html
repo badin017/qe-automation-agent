@@ -1,0 +1,183 @@
+<div class="page automation-generator">
+  <!-- Page Header -->
+  <header class="page-header">
+    <h1 class="page-header__title">
+      <mat-icon class="page-header__icon">code</mat-icon>
+      Automation Code Generator
+    </h1>
+    <p class="page-header__subtitle">
+      Generate automation test code for Robot Framework, Jest, Cucumber, or Newman. Describe your test scenarios and receive ready-to-run code.
+    </p>
+  </header>
+
+  <!-- Framework Selector Cards -->
+  <section class="framework-selector">
+    <button
+      *ngFor="let fw of frameworks"
+      type="button"
+      class="framework-card"
+      [class.framework-card--selected]="selectedFramework === fw.name"
+      [style.--framework-color]="fw.color"
+      (click)="selectFramework(fw.name)"
+    >
+      <div class="framework-card__icon" [style.background]="fw.color + '20'">
+        <mat-icon [style.color]="fw.color">{{ fw.icon }}</mat-icon>
+      </div>
+      <h3 class="framework-card__name">{{ fw.displayName }}</h3>
+      <p class="framework-card__desc">{{ fw.description }}</p>
+    </button>
+  </section>
+
+  <!-- Configuration Section -->
+  <mat-card class="config-card">
+    <mat-card-header>
+      <mat-card-title>Configuration</mat-card-title>
+      <mat-card-subtitle>Application URL, technology, and test scenarios</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <form class="config-form" (ngSubmit)="generateCode()">
+        <mat-form-field appearance="outline" class="config-field">
+          <mat-label>Application URL</mat-label>
+          <input matInput [(ngModel)]="applicationUrl" name="applicationUrl" placeholder="https://example.com" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field">
+          <mat-label>Technology</mat-label>
+          <mat-select [(ngModel)]="technology" name="technology">
+            <mat-option *ngFor="let opt of technologyOptions" [value]="opt.value">{{ opt.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field config-field--full config-field--textarea">
+          <mat-label>Test Scenarios</mat-label>
+          <textarea
+            matInput
+            [(ngModel)]="testScenarios"
+            name="testScenarios"
+            rows="8"
+            placeholder="Paste or describe your test scenarios here. Example:&#10;&#10;• Navigate to login page&#10;• Enter valid credentials&#10;• Click Login button&#10;• Verify user is redirected to dashboard"
+          ></textarea>
+        </mat-form-field>
+
+        <div class="form-actions">
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="isLoading || !testScenarios?.trim()"
+          >
+            <mat-spinner *ngIf="isLoading" diameter="20" class="btn-spinner"></mat-spinner>
+            <mat-icon *ngIf="!isLoading">auto_awesome</mat-icon>
+            {{ isLoading ? 'Generating...' : 'Generate Code' }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="loadTemplate()"
+            [disabled]="isLoading"
+          >
+            <mat-icon>description</mat-icon>
+            Load Template
+          </button>
+        </div>
+      </form>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Error Card -->
+  <div class="error-card" *ngIf="errorMessage && !isLoading">
+    <div class="error-card__icon">
+      <mat-icon>error_outline</mat-icon>
+    </div>
+    <div class="error-card__content">
+      <h3 class="error-card__title">Generation Failed</h3>
+      <p class="error-card__message">{{ errorMessage }}</p>
+    </div>
+    <button mat-flat-button color="primary" class="error-card__retry" (click)="retryGenerate()">
+      <mat-icon>refresh</mat-icon>
+      Retry
+    </button>
+  </div>
+
+  <!-- Success Banner -->
+  <div class="success-banner" *ngIf="showSuccess">
+    <mat-icon>check_circle</mat-icon>
+    <span>Automation code generated successfully</span>
+  </div>
+
+  <!-- Results Section -->
+  <section class="results-section" *ngIf="generatedCode">
+    <mat-card class="results-card">
+      <!-- Tab Bar -->
+      <mat-tab-group [selectedIndex]="getTabIndex()" (selectedIndexChange)="setActiveTabByIndex($event)" class="results-tabs">
+        <mat-tab label="Code">
+          <div class="code-tab-content">
+            <div class="code-header">
+              <span class="code-filename">
+                <mat-icon class="code-filename__icon">{{ selectedFramework === 'robotframework' ? 'code' : selectedFramework === 'jest' ? 'javascript' : selectedFramework === 'cucumber' ? 'eco' : 'api' }}</mat-icon>
+                {{ generatedCode.fileName || 'generated' + getFileExtension() }}
+              </span>
+              <div class="code-actions">
+                <button mat-icon-button matTooltip="Copy code" (click)="copyCode()">
+                  <mat-icon>content_copy</mat-icon>
+                </button>
+                <button mat-icon-button matTooltip="Download" (click)="downloadCode()">
+                  <mat-icon>download</mat-icon>
+                </button>
+              </div>
+            </div>
+            <div class="code-display">
+              <div class="line-numbers" *ngIf="getCodeLines().length">
+                <span *ngFor="let line of getCodeLines(); let i = index" class="line-number">{{ i + 1 }}</span>
+              </div>
+              <pre><code>{{ generatedCode.code }}</code></pre>
+            </div>
+          </div>
+        </mat-tab>
+        <mat-tab label="Setup Instructions">
+          <div class="setup-tab-content">
+            <div class="markdown-content" *ngIf="generatedCode.instructions">
+              <pre class="setup-instructions">{{ generatedCode.instructions }}</pre>
+            </div>
+            <div class="empty-state" *ngIf="!generatedCode.instructions">
+              <mat-icon class="empty-state__icon">info</mat-icon>
+              <p class="empty-state__text">No setup instructions provided.</p>
+            </div>
+          </div>
+        </mat-tab>
+        <mat-tab label="Dependencies">
+          <div class="dependencies-tab-content">
+            <div class="dependencies-list" *ngIf="generatedCode.dependencies?.length">
+              <mat-chip-set aria-label="Dependencies">
+                <mat-chip *ngFor="let dep of generatedCode.dependencies">{{ dep }}</mat-chip>
+              </mat-chip-set>
+              <div class="install-commands">
+                <p class="install-label">Install commands:</p>
+                <pre class="install-code">{{ getInstallCommands() }}</pre>
+              </div>
+            </div>
+            <div class="empty-state" *ngIf="!generatedCode.dependencies?.length">
+              <mat-icon class="empty-state__icon">extension</mat-icon>
+              <p class="empty-state__text">No dependencies listed.</p>
+            </div>
+          </div>
+        </mat-tab>
+      </mat-tab-group>
+    </mat-card>
+  </section>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" *ngIf="isLoading">
+    <mat-spinner diameter="48"></mat-spinner>
+    <div class="loading-steps">
+      <p class="loading-step" *ngFor="let step of loadingSteps; let i = index"
+        [class.loading-step--active]="i === loadingStep"
+        [class.loading-step--done]="i < loadingStep">
+        <mat-icon *ngIf="i < loadingStep">check_circle</mat-icon>
+        <span class="loading-dot" *ngIf="i === loadingStep"></span>
+        <mat-icon *ngIf="i > loadingStep" class="loading-step__pending">radio_button_unchecked</mat-icon>
+        {{ step }}
+      </p>
+    </div>
+  </div>
+</div>

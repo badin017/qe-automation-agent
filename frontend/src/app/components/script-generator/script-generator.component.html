@@ -1,0 +1,310 @@
+<div class="page script-generator">
+  <!-- Page Header -->
+  <header class="page-header">
+    <h1 class="page-header__title">
+      <mat-icon class="page-header__icon">code</mat-icon>
+      Automation Script Generator
+    </h1>
+    <p class="page-header__subtitle">
+      Generate scripts with XPaths, selectors, and locator strategies
+    </p>
+  </header>
+
+  <!-- Framework Selector with Icons -->
+  <section class="framework-selector">
+    <button
+      *ngFor="let fw of frameworks"
+      type="button"
+      class="framework-card"
+      [class.framework-card--selected]="selectedFramework === fw.name"
+      [style.--framework-color]="fw.color"
+      (click)="selectedFramework = fw.name"
+    >
+      <div class="framework-card__icon" [style.background]="fw.color + '20'">
+        <mat-icon [style.color]="fw.color">{{ fw.icon }}</mat-icon>
+      </div>
+      <h3 class="framework-card__name">{{ fw.displayName }}</h3>
+      <p class="framework-card__desc">{{ fw.description }}</p>
+    </button>
+  </section>
+
+  <!-- Page Configuration -->
+  <mat-card class="config-card">
+    <mat-card-header>
+      <mat-card-title>Page Configuration</mat-card-title>
+      <mat-card-subtitle>URL and description for script generation</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <form class="config-form">
+        <mat-form-field appearance="outline" class="config-field config-field--full">
+          <mat-label>Page URL</mat-label>
+          <input matInput [(ngModel)]="pageUrl" name="pageUrl" placeholder="https://example.com/page" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field config-field--full config-field--textarea">
+          <mat-label>Page Description</mat-label>
+          <textarea
+            matInput
+            [(ngModel)]="pageDescription"
+            name="pageDescription"
+            rows="3"
+            placeholder="Describe the page and actions to automate..."
+          ></textarea>
+        </mat-form-field>
+      </form>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Elements Section -->
+  <mat-card class="elements-card">
+    <mat-card-header>
+      <mat-card-title>Page Elements</mat-card-title>
+      <mat-card-subtitle>Add elements with XPaths, CSS selectors, and locator strategies</mat-card-subtitle>
+      <button
+        mat-flat-button
+        color="primary"
+        class="add-element-btn"
+        (click)="showElementForm = !showElementForm; editingIndex = null; resetElementForm()"
+      >
+        <mat-icon>add</mat-icon>
+        Add Element
+      </button>
+    </mat-card-header>
+    <mat-card-content>
+      <!-- Elements Table -->
+      <div class="elements-table-wrapper" *ngIf="elements.length">
+        <table mat-table [dataSource]="elements" class="elements-table">
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef>Name</th>
+            <td mat-cell *matCellDef="let element">{{ element.name || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="type">
+            <th mat-header-cell *matHeaderCellDef>Type</th>
+            <td mat-cell *matCellDef="let element">
+              <span class="element-type-badge">{{ element.type }}</span>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="xpath">
+            <th mat-header-cell *matHeaderCellDef>XPath</th>
+            <td mat-cell *matCellDef="let element">
+              <code class="locator-code" [title]="element.xpath">{{ element.xpath || '—' }}</code>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="cssSelector">
+            <th mat-header-cell *matHeaderCellDef>CSS Selector</th>
+            <td mat-cell *matCellDef="let element">
+              <code class="locator-code" [title]="element.cssSelector">{{ element.cssSelector || '—' }}</code>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="id">
+            <th mat-header-cell *matHeaderCellDef>ID</th>
+            <td mat-cell *matCellDef="let element">{{ element.id || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef>Actions</th>
+            <td mat-cell *matCellDef="let element; let i = index">
+              <button mat-icon-button matTooltip="Edit" (click)="startEdit(i)">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button matTooltip="Remove" color="warn" (click)="removeElement(i)">
+                <mat-icon>delete</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="element-row"></tr>
+        </table>
+      </div>
+
+      <!-- Empty state -->
+      <div class="empty-elements" *ngIf="!elements.length && !showElementForm">
+        <mat-icon class="empty-elements__icon">touch_app</mat-icon>
+        <p class="empty-elements__text">No elements added yet. Click "Add Element" to define page elements with locators.</p>
+      </div>
+
+      <!-- Add Element Form (expandable) -->
+      <mat-expansion-panel
+        [(expanded)]="showElementForm"
+        class="add-element-panel"
+        [class.add-element-panel--editing]="editingIndex !== null"
+      >
+        <mat-expansion-panel-header>
+          <mat-panel-title>
+            <mat-icon>{{ editingIndex !== null ? 'edit' : 'add_circle' }}</mat-icon>
+            {{ editingIndex !== null ? 'Edit Element' : 'Add New Element' }}
+          </mat-panel-title>
+        </mat-expansion-panel-header>
+
+        <form class="element-form" (ngSubmit)="addElement()">
+          <div class="element-form__row">
+            <mat-form-field appearance="outline" class="element-form__field">
+              <mat-label>Element Name</mat-label>
+              <input matInput [(ngModel)]="newElement.name" name="elementName" placeholder="e.g. username" required />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="element-form__field">
+              <mat-label>Element Type</mat-label>
+              <mat-select [(ngModel)]="newElement.type" name="elementType">
+                <mat-option *ngFor="let t of elementTypes" [value]="t">{{ t }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <mat-form-field appearance="outline" class="element-form__field element-form__field--full">
+            <mat-label>Description</mat-label>
+            <input matInput [(ngModel)]="newElement.description" name="description" placeholder="Optional description" />
+          </mat-form-field>
+
+          <div class="element-form__row element-form__row--locators">
+            <mat-form-field appearance="outline" class="element-form__field element-form__field--locator">
+              <mat-label>XPath</mat-label>
+              <input matInput [(ngModel)]="newElement.xpath" name="xpath" placeholder="//input[@id='username']" />
+              <button matSuffix mat-icon-button matTooltip="Auto-suggest XPath" type="button" (click)="applyXPathSuggestion()">
+                <mat-icon class="auto-suggest-icon">auto_awesome</mat-icon>
+              </button>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="element-form__field element-form__field--locator">
+              <mat-label>CSS Selector</mat-label>
+              <input matInput [(ngModel)]="newElement.cssSelector" name="cssSelector" placeholder="#username" />
+              <button matSuffix mat-icon-button matTooltip="Auto-suggest CSS" type="button" (click)="applyCssSuggestion()">
+                <mat-icon class="auto-suggest-icon">auto_awesome</mat-icon>
+              </button>
+            </mat-form-field>
+          </div>
+
+          <mat-form-field appearance="outline" class="element-form__field">
+            <mat-label>Element ID</mat-label>
+            <input matInput [(ngModel)]="newElement.id" name="elementId" placeholder="username" />
+          </mat-form-field>
+
+          <div class="element-form__actions">
+            <button mat-flat-button color="primary" type="submit" [disabled]="!newElement.name?.trim()">
+              <mat-icon>{{ editingIndex !== null ? 'save' : 'add' }}</mat-icon>
+              {{ editingIndex !== null ? 'Update' : 'Add' }} Element
+            </button>
+            <button mat-stroked-button type="button" (click)="cancelEdit()" *ngIf="editingIndex !== null">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </mat-expansion-panel>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Action Buttons -->
+  <div class="action-buttons">
+    <button
+      mat-flat-button
+      color="primary"
+      (click)="generateScript()"
+      [disabled]="isLoading || !pageUrl?.trim()"
+    >
+      <mat-spinner *ngIf="isLoading" diameter="20" class="btn-spinner"></mat-spinner>
+      <mat-icon *ngIf="!isLoading">auto_awesome</mat-icon>
+      {{ isLoading ? 'Generating...' : 'Generate Script' }}
+    </button>
+    <button mat-stroked-button (click)="loadSamplePage()" [disabled]="isLoading">
+      <mat-icon>description</mat-icon>
+      Load Sample Page
+    </button>
+    <button mat-stroked-button (click)="autoDetectLocators()" [disabled]="isLoading || !elements.length">
+      <mat-icon>psychology</mat-icon>
+      Auto-Detect Locators
+    </button>
+    <button mat-stroked-button color="warn" (click)="clearAll()" [disabled]="isLoading">
+      <mat-icon>delete_sweep</mat-icon>
+      Clear All
+    </button>
+  </div>
+
+  <!-- Error Card -->
+  <div class="error-card" *ngIf="errorMessage && !isLoading">
+    <div class="error-card__icon">
+      <mat-icon>error_outline</mat-icon>
+    </div>
+    <div class="error-card__content">
+      <h3 class="error-card__title">Generation Failed</h3>
+      <p class="error-card__message">{{ errorMessage }}</p>
+    </div>
+    <button mat-flat-button color="primary" class="error-card__retry" (click)="retryGenerate()">
+      <mat-icon>refresh</mat-icon>
+      Retry
+    </button>
+  </div>
+
+  <!-- Success Banner -->
+  <div class="success-banner" *ngIf="showSuccess">
+    <mat-icon>check_circle</mat-icon>
+    <span>Script generated successfully</span>
+  </div>
+
+  <!-- Results Section -->
+  <section class="results-section" *ngIf="generatedScript">
+    <mat-card class="results-card">
+      <mat-card-header>
+        <mat-card-title>Generated Script</mat-card-title>
+        <mat-card-subtitle>
+          {{ generatedScript.fileName || 'script' + getFileExtension() }} • {{ generatedScript.language }} • {{ generatedScript.framework }}
+        </mat-card-subtitle>
+        <div class="results-actions">
+          <button mat-icon-button matTooltip="Copy script" (click)="copyScript()">
+            <mat-icon>content_copy</mat-icon>
+          </button>
+          <button mat-icon-button matTooltip="Download" (click)="downloadScript()">
+            <mat-icon>download</mat-icon>
+          </button>
+        </div>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="code-display">
+          <div class="line-numbers" *ngIf="getCodeLines().length">
+            <span *ngFor="let line of getCodeLines(); let i = index" class="line-number">{{ i + 1 }}</span>
+          </div>
+          <pre><code>{{ generatedScript.code }}</code></pre>
+        </div>
+
+        <mat-expansion-panel class="setup-panel">
+          <mat-expansion-panel-header>
+            <mat-panel-title>
+              <mat-icon>build</mat-icon>
+              Setup Instructions
+            </mat-panel-title>
+          </mat-expansion-panel-header>
+          <div class="setup-content" *ngIf="generatedScript.instructions">
+            <pre class="setup-instructions">{{ generatedScript.instructions }}</pre>
+          </div>
+          <div class="setup-content empty-state" *ngIf="!generatedScript.instructions">
+            <mat-icon class="empty-state__icon">info</mat-icon>
+            <p class="empty-state__text">No setup instructions provided.</p>
+          </div>
+        </mat-expansion-panel>
+
+        <div class="dependencies-section" *ngIf="generatedScript.dependencies?.length">
+          <h4 class="dependencies-title">
+            <mat-icon>extension</mat-icon>
+            Dependencies
+          </h4>
+          <mat-chip-set aria-label="Dependencies">
+            <mat-chip *ngFor="let dep of generatedScript.dependencies">{{ dep }}</mat-chip>
+          </mat-chip-set>
+          <pre class="install-code" *ngIf="getInstallCommands()">{{ getInstallCommands() }}</pre>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </section>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" *ngIf="isLoading">
+    <mat-spinner diameter="48"></mat-spinner>
+    <div class="loading-steps">
+      <p class="loading-step" *ngFor="let step of loadingSteps; let i = index"
+        [class.loading-step--active]="i === loadingStep"
+        [class.loading-step--done]="i < loadingStep">
+        <mat-icon *ngIf="i < loadingStep">check_circle</mat-icon>
+        <span class="loading-dot" *ngIf="i === loadingStep"></span>
+        <mat-icon *ngIf="i > loadingStep" class="loading-step__pending">radio_button_unchecked</mat-icon>
+        {{ step }}
+      </p>
+    </div>
+  </div>
+</div>

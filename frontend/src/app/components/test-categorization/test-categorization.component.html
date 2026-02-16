@@ -1,0 +1,254 @@
+<div class="test-categorization page">
+  <!-- Page Header -->
+  <header class="page-header">
+    <h1 class="page-header__title">Test Categorization</h1>
+    <p class="page-header__subtitle">
+      Organize test scenarios by category (smoke, functional, regression, performance, sanity) with drag-and-drop-style management.
+    </p>
+  </header>
+
+  <!-- View Toggle -->
+  <div class="view-toggle">
+    <button
+      mat-stroked-button
+      [class.active]="selectedView === 'board'"
+      (click)="selectView('board')"
+    >
+      <mat-icon>view_kanban</mat-icon>
+      Board
+    </button>
+    <button
+      mat-stroked-button
+      [class.active]="selectedView === 'table'"
+      (click)="selectView('table')"
+    >
+      <mat-icon>table_chart</mat-icon>
+      Table
+    </button>
+    <button
+      mat-stroked-button
+      [class.active]="selectedView === 'stats'"
+      (click)="selectView('stats')"
+    >
+      <mat-icon>bar_chart</mat-icon>
+      Statistics
+    </button>
+  </div>
+
+  <!-- Input Area -->
+  <section class="input-area">
+    <div class="input-area__header">
+      <label for="json-input" class="input-area__label">Paste JSON or enter scenarios</label>
+      <div class="input-area__actions">
+        <button mat-raised-button color="primary" (click)="parseInputJson()">
+          <mat-icon>code</mat-icon>
+          Parse
+        </button>
+        <button mat-stroked-button (click)="loadSampleData()">
+          <mat-icon>folder_open</mat-icon>
+          Load Sample
+        </button>
+      </div>
+    </div>
+    <textarea
+      id="json-input"
+      class="input-area__textarea"
+      [(ngModel)]="inputJson"
+      placeholder='Paste JSON array of scenarios, e.g. [{"id":"TC-001","title":"Login Test","category":"smoke",...}]'
+      rows="4"
+    ></textarea>
+  </section>
+
+  <!-- Board View (Kanban) -->
+  <section class="board-view" *ngIf="selectedView === 'board'">
+    <div class="board">
+      <div class="board-column" *ngFor="let cat of categoryKeys" [style.--column-color]="getCategoryColor(cat)">
+        <div class="board-column__header">
+          <mat-icon class="board-column__icon">{{ getCategoryIcon(cat) }}</mat-icon>
+          <span class="board-column__name">{{ cat | titlecase }}</span>
+          <span class="board-column__badge">{{ (categorizedTests.get(cat) ?? []).length }}</span>
+        </div>
+        <div class="board-column__cards">
+          <div class="scenario-card" *ngFor="let scenario of categorizedTests.get(cat) ?? []; trackBy: trackById">
+            <div class="scenario-card__header">
+              <h4 class="scenario-card__title">{{ scenario.title }}</h4>
+              <button mat-icon-button [matMenuTriggerFor]="moveMenu" matTooltip="Move to category">
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #moveMenu="matMenu">
+                <ng-container *ngFor="let targetCat of categoryKeys">
+                  <button mat-menu-item *ngIf="targetCat !== cat" (click)="moveScenario(scenario, cat, targetCat)">
+                    <mat-icon [style.color]="getCategoryColor(targetCat)">{{ getCategoryIcon(targetCat) }}</mat-icon>
+                    Move to {{ targetCat | titlecase }}
+                  </button>
+                </ng-container>
+              </mat-menu>
+            </div>
+            <span
+              class="scenario-card__priority"
+              [style.background]="getPriorityColor(scenario.priority)"
+            >
+              {{ scenario.priority }}
+            </span>
+            <p class="scenario-card__desc" *ngIf="scenario.description">{{ scenario.description | slice:0:80 }}{{ scenario.description.length > 80 ? '...' : '' }}</p>
+            <div class="scenario-card__tags" *ngIf="scenario.tags?.length">
+              <mat-chip class="scenario-card__tag" *ngFor="let tag of (scenario.tags || []).slice(0, 3)">{{ tag }}</mat-chip>
+            </div>
+          </div>
+          <div class="board-column__empty" *ngIf="(categorizedTests.get(cat) ?? []).length === 0">
+            <mat-icon>inbox</mat-icon>
+            <span>No tests</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Table View -->
+  <section class="table-view" *ngIf="selectedView === 'table'">
+    <div class="table-container">
+      <table mat-table [dataSource]="tableDataSource" matSort class="scenarios-table">
+        <ng-container matColumnDef="id">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>ID</th>
+          <td mat-cell *matCellDef="let row">{{ row.id }}</td>
+        </ng-container>
+        <ng-container matColumnDef="title">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Title</th>
+          <td mat-cell *matCellDef="let row">{{ row.title }}</td>
+        </ng-container>
+        <ng-container matColumnDef="category">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Category</th>
+          <td mat-cell *matCellDef="let row">
+            <span
+              class="category-chip"
+              [style.background]="getCategoryColor(row.category) + '20'"
+              [style.color]="getCategoryColor(row.category)"
+            >
+              {{ row.category }}
+            </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="priority">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Priority</th>
+          <td mat-cell *matCellDef="let row">
+            <span
+              class="priority-badge"
+              [style.background]="getPriorityColor(row.priority)"
+            >
+              {{ row.priority }}
+            </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="stepsCount">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Steps</th>
+          <td mat-cell *matCellDef="let row">{{ row.steps?.length ?? 0 }}</td>
+        </ng-container>
+        <ng-container matColumnDef="tags">
+          <th mat-header-cell *matHeaderCellDef>Tags</th>
+          <td mat-cell *matCellDef="let row">{{ (row.tags ?? []).join(', ') || '-' }}</td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns" class="scenarios-row"></tr>
+
+        <tr class="mat-row table-empty-row" *matNoDataRow>
+          <td class="mat-cell" [attr.colspan]="displayedColumns.length">
+            <div class="empty-state">
+              <mat-icon class="empty-state__icon">inbox</mat-icon>
+              <span class="empty-state__title">No scenarios</span>
+              <span class="empty-state__description">Parse JSON or load sample data to get started.</span>
+            </div>
+          </td>
+        </tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- Statistics View -->
+  <section class="stats-view" *ngIf="selectedView === 'stats'">
+    <div class="stats-grid">
+      <div class="stats-summary">
+        <h3 class="stats-summary__title">Summary</h3>
+        <div class="stats-summary__total">
+          <span class="stats-summary__number">{{ stats.total }}</span>
+          <span class="stats-summary__label">Total Tests</span>
+        </div>
+        <div class="stats-summary__gaps" *ngIf="stats.coverageGaps.length">
+          <mat-icon>warning</mat-icon>
+          <span>Coverage gaps: {{ stats.coverageGaps.join(', ') }}</span>
+        </div>
+      </div>
+
+      <div class="stats-pie">
+        <h3 class="stats-pie__title">Category Distribution</h3>
+        <svg class="donut-chart" viewBox="0 0 100 100" *ngIf="stats.total > 0">
+          <circle
+            *ngFor="let seg of getDonutSegments(); trackBy: trackByCategory"
+            class="donut-segment"
+            [attr.stroke]="seg.color"
+            [attr.stroke-dasharray]="seg.dashArray"
+            [attr.stroke-dashoffset]="seg.dashOffset"
+            cx="50" cy="50" r="40" fill="none" stroke-width="20"
+          />
+          <circle class="donut-hole" cx="50" cy="50" r="30" fill="var(--bg-tertiary)" />
+        </svg>
+        <div class="donut-empty" *ngIf="stats.total === 0">
+          <mat-icon>pie_chart</mat-icon>
+          <span>No data</span>
+        </div>
+        <div class="donut-legend">
+          <div class="donut-legend__item" *ngFor="let cat of categoryKeys">
+            <span class="donut-legend__dot" [style.background]="getCategoryColor(cat)"></span>
+            <span>{{ cat | titlecase }}: {{ stats.byCategory[cat] }} ({{ stats.byCategoryPercent[cat] }}%)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-bars">
+        <h3 class="stats-bars__title">Category Breakdown</h3>
+        <div class="bar-chart">
+          <div class="bar-row" *ngFor="let cat of categoryKeys">
+            <span class="bar-row__label">{{ cat | titlecase }}</span>
+            <div class="bar-row__track">
+              <div
+                class="bar-row__fill"
+                [style.background]="getCategoryColor(cat)"
+                [style.width.%]="stats.byCategoryPercent[cat]"
+              ></div>
+            </div>
+            <span class="bar-row__value">{{ stats.byCategory[cat] }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-priority">
+        <h3 class="stats-priority__title">Priority Distribution</h3>
+        <div class="priority-bars">
+          <div class="priority-bar">
+            <span class="priority-bar__label">High</span>
+            <mat-progress-bar mode="determinate" [value]="stats.total ? (stats.byPriority['high'] ?? 0) / stats.total * 100 : 0" color="warn"></mat-progress-bar>
+            <span class="priority-bar__count">{{ stats.byPriority['high'] ?? 0 }}</span>
+          </div>
+          <div class="priority-bar">
+            <span class="priority-bar__label">Medium</span>
+            <mat-progress-bar mode="determinate" [value]="stats.total ? (stats.byPriority['medium'] ?? 0) / stats.total * 100 : 0" color="accent"></mat-progress-bar>
+            <span class="priority-bar__count">{{ stats.byPriority['medium'] ?? 0 }}</span>
+          </div>
+          <div class="priority-bar">
+            <span class="priority-bar__label">Low</span>
+            <mat-progress-bar mode="determinate" [value]="stats.total ? (stats.byPriority['low'] ?? 0) / stats.total * 100 : 0"></mat-progress-bar>
+            <span class="priority-bar__count">{{ stats.byPriority['low'] ?? 0 }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Export -->
+  <div class="export-area" *ngIf="stats.total > 0">
+    <button mat-raised-button color="primary" (click)="exportToClipboard()">
+      <mat-icon>download</mat-icon>
+      Export Categorized
+    </button>
+  </div>
+</div>
