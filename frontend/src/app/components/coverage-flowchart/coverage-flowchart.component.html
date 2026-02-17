@@ -1,0 +1,247 @@
+<div class="page">
+  <!-- Page Header -->
+  <header class="page-header">
+    <h1 class="page-header__title">
+      <mat-icon class="page-header__icon">account_tree</mat-icon>
+      Automation Coverage Flowchart
+    </h1>
+    <p class="page-header__subtitle">
+      Generate and visualize test automation coverage flowcharts using Mermaid.js. Paste your test scenarios JSON to create flowcharts, coverage reports, and distribution analyses.
+    </p>
+  </header>
+
+  <!-- Configuration Card -->
+  <mat-card class="config-card">
+    <mat-card-header>
+      <mat-card-title>Configuration</mat-card-title>
+      <mat-card-subtitle>Enter application details and paste test scenarios JSON</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="config-form">
+        <mat-form-field appearance="outline" class="form-field">
+          <mat-label>Application Name</mat-label>
+          <input matInput [(ngModel)]="applicationName" name="applicationName" placeholder="e.g. E-Commerce Platform" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="form-field form-field--textarea">
+          <mat-label>Test Scenarios (JSON)</mat-label>
+          <textarea matInput [(ngModel)]="scenariosJson" name="scenariosJson" rows="8"
+            placeholder='Paste test scenarios JSON, e.g.:&#10;{ "scenarios": [ { "id": "1", "title": "...", "category": "functional", ... } ] }'></textarea>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="form-field form-field--textarea">
+          <mat-label>Custom Prompt (optional)</mat-label>
+          <textarea matInput [(ngModel)]="customPrompt" name="customPrompt" rows="3"
+            placeholder="Guide the flowchart focus (e.g., emphasize auth flows, regressions, or critical gaps)."></textarea>
+        </mat-form-field>
+
+        <div class="form-actions">
+          <button mat-flat-button color="primary" (click)="generateFlowchart()"
+            [disabled]="isLoading || !scenariosJson?.trim()">
+            <mat-spinner *ngIf="isLoading" diameter="20" class="btn-spinner"></mat-spinner>
+            <mat-icon *ngIf="!isLoading">schema</mat-icon>
+            {{ isLoading ? 'Generating...' : 'Generate' }}
+          </button>
+          <button mat-stroked-button type="button" (click)="loadSampleData()" [disabled]="isLoading">
+            <mat-icon>lightbulb</mat-icon>
+            Load Sample Data
+          </button>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Error Card -->
+  <div class="error-card" *ngIf="errorMessage && !isLoading">
+    <div class="error-card__icon">
+      <mat-icon>error_outline</mat-icon>
+    </div>
+    <div class="error-card__content">
+      <h3 class="error-card__title">Generation Failed</h3>
+      <p class="error-card__message">{{ errorMessage }}</p>
+    </div>
+    <button mat-flat-button color="primary" class="error-card__retry" (click)="retryGenerate()">
+      <mat-icon>refresh</mat-icon>
+      Retry
+    </button>
+  </div>
+
+  <!-- Success Banner -->
+  <div class="success-banner" *ngIf="showSuccess">
+    <mat-icon>check_circle</mat-icon>
+    <span>Flowchart generated successfully</span>
+  </div>
+
+  <!-- Chart Type Tabs -->
+  <mat-tab-group [(selectedIndex)]="selectedTabIndex" (selectedIndexChange)="onTabChange($event)" class="chart-tabs"
+    mat-stretch-tabs="false">
+    <!-- FLOWCHART Tab -->
+    <mat-tab label="Flowchart">
+      <div class="tab-content flowchart-tab">
+        <div class="mermaid-wrapper" *ngIf="flowchartResponse">
+          <div #mermaidContainer class="mermaid-container"></div>
+          <div class="mermaid-placeholder" *ngIf="!mermaidRendered && !isLoading">
+            <mat-icon>account_tree</mat-icon>
+            <p>Flowchart will render here after generation.</p>
+          </div>
+        </div>
+        <div class="export-actions" *ngIf="mermaidRendered">
+          <button mat-stroked-button (click)="exportAsSvg()" matTooltip="Export as SVG">
+            <mat-icon>image</mat-icon>
+            SVG
+          </button>
+          <button mat-stroked-button (click)="exportAsPng()" matTooltip="Export as PNG">
+            <mat-icon>photo</mat-icon>
+            PNG
+          </button>
+        </div>
+        <div class="empty-state" *ngIf="!flowchartResponse && !isLoading">
+          <mat-icon class="empty-state__icon">insights</mat-icon>
+          <h3 class="empty-state__title">No flowchart yet</h3>
+          <p class="empty-state__description">Paste your test scenarios JSON and click Generate, or use Load Sample Data to see a demo.</p>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- COVERAGE Tab -->
+    <mat-tab label="Coverage">
+      <div class="tab-content coverage-tab">
+        <div class="coverage-overview" *ngIf="coverageData.length">
+          <div class="circular-progress" [style.--percentage]="overallCoverage">
+            <svg viewBox="0 0 120 120">
+              <circle class="progress-bg" cx="60" cy="60" r="54" />
+              <circle class="progress-fill" cx="60" cy="60" r="54" />
+            </svg>
+            <span class="progress-value">{{ overallCoverage }}%</span>
+          </div>
+          <p class="coverage-label">Overall Coverage</p>
+        </div>
+
+        <mat-card class="coverage-table-card" *ngIf="coverageData.length">
+          <mat-card-header>
+            <mat-card-title>Coverage by Module</mat-card-title>
+            <mat-card-subtitle>Automated vs total tests per module</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <table mat-table [dataSource]="coverageData" class="coverage-table">
+              <ng-container matColumnDef="module">
+                <th mat-header-cell *matHeaderCellDef>Module</th>
+                <td mat-cell *matCellDef="let row">{{ row.module }}</td>
+              </ng-container>
+              <ng-container matColumnDef="automated">
+                <th mat-header-cell *matHeaderCellDef>Automated</th>
+                <td mat-cell *matCellDef="let row">{{ row.automated }}</td>
+              </ng-container>
+              <ng-container matColumnDef="total">
+                <th mat-header-cell *matHeaderCellDef>Total</th>
+                <td mat-cell *matCellDef="let row">{{ row.total }}</td>
+              </ng-container>
+              <ng-container matColumnDef="percentage">
+                <th mat-header-cell *matHeaderCellDef>Coverage %</th>
+                <td mat-cell *matCellDef="let row">
+                  <div class="coverage-cell">
+                    <mat-progress-bar class="coverage-bar" mode="determinate" [value]="row.percentage"
+                      [color]="row.percentage >= 80 ? 'primary' : (row.percentage >= 50 ? 'accent' : 'warn')">
+                    </mat-progress-bar>
+                    <span class="coverage-percent" [style.color]="getCoverageColor(row.percentage)">{{ row.percentage }}%</span>
+                  </div>
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="['module', 'automated', 'total', 'percentage']"></tr>
+              <tr mat-row *matRowDef="let row; columns: ['module', 'automated', 'total', 'percentage']"></tr>
+            </table>
+
+            <!-- Coverage bars visualization -->
+            <div class="coverage-bars">
+              <h4 class="bars-title">Coverage by Module</h4>
+              <div class="bar-item" *ngFor="let item of coverageData">
+                <span class="bar-label">{{ item.module }}</span>
+                <div class="bar-track">
+                  <div class="bar-fill" [style.width.%]="item.percentage" [style.background]="getCoverageColor(item.percentage)"></div>
+                </div>
+                <span class="bar-value">{{ item.percentage }}%</span>
+              </div>
+            </div>
+
+            <!-- Legend -->
+            <div class="coverage-legend">
+              <span class="legend-item legend-item--high"><span class="legend-dot"></span> ≥80% Good</span>
+              <span class="legend-item legend-item--medium"><span class="legend-dot"></span> 50–80% Fair</span>
+              <span class="legend-item legend-item--low"><span class="legend-dot"></span> &lt;50% Needs work</span>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <div class="empty-state" *ngIf="!coverageData.length && !isLoading">
+          <mat-icon class="empty-state__icon">donut_large</mat-icon>
+          <h3 class="empty-state__title">No coverage data</h3>
+          <p class="empty-state__description">Generate a flowchart first to see coverage statistics.</p>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- DISTRIBUTION Tab -->
+    <mat-tab label="Distribution">
+      <div class="tab-content distribution-tab">
+        <mat-card class="distribution-card" *ngIf="distributionData.length">
+          <mat-card-header>
+            <mat-card-title>Test Type Distribution</mat-card-title>
+            <mat-card-subtitle>Number of tests per category</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="distribution-bars" [style.--max-count]="maxDistributionCount">
+              <div class="dist-bar" *ngFor="let item of distributionData" [style.--count]="item.count"
+                [style.--color]="item.color" [style.--max]="maxDistributionCount">
+                <span class="dist-label">{{ item.type }}</span>
+                <div class="dist-track">
+                  <div class="dist-fill"></div>
+                </div>
+                <span class="dist-count">{{ item.count }}</span>
+              </div>
+            </div>
+
+            <div class="distribution-summary">
+              <h4>Summary</h4>
+              <p>Total test scenarios: <strong>{{ totalDistributionCount }}</strong></p>
+              <p>Categories: <strong>{{ distributionData.length }}</strong></p>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <div class="empty-state" *ngIf="!distributionData.length && !isLoading">
+          <mat-icon class="empty-state__icon">bar_chart</mat-icon>
+          <h3 class="empty-state__title">No distribution data</h3>
+          <p class="empty-state__description">Generate a flowchart first to see test type distribution.</p>
+        </div>
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+
+  <!-- Coverage Recommendations -->
+  <mat-card class="recommendations-card" *ngIf="coverageRecommendations.length">
+    <mat-card-header>
+      <mat-card-title>Recommendations &amp; Gaps</mat-card-title>
+      <mat-card-subtitle>Suggested next steps based on coverage analysis</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <ul class="recommendations-list">
+        <li *ngFor="let rec of coverageRecommendations">{{ rec }}</li>
+      </ul>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" *ngIf="isLoading">
+    <mat-spinner diameter="48"></mat-spinner>
+    <div class="loading-steps">
+      <p class="loading-step" *ngFor="let step of loadingSteps; let i = index"
+        [class.loading-step--active]="i === loadingStep"
+        [class.loading-step--done]="i < loadingStep">
+        <mat-icon *ngIf="i < loadingStep">check_circle</mat-icon>
+        <span class="loading-dot" *ngIf="i === loadingStep"></span>
+        <mat-icon *ngIf="i > loadingStep" class="loading-step__pending">radio_button_unchecked</mat-icon>
+        {{ step }}
+      </p>
+    </div>
+  </div>
+</div>

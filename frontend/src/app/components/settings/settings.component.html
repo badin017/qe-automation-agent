@@ -1,0 +1,120 @@
+<div class="settings page">
+  <header class="settings__header">
+    <h1 class="settings__title">Settings</h1>
+    <p class="settings__subtitle">Configure API, appearance, and preferences</p>
+  </header>
+
+  <div class="settings__content">
+    <!-- API Configuration -->
+    <mat-card class="settings-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>api</mat-icon>
+          API Configuration
+        </mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="settings-card__fields">
+          <mat-form-field appearance="outline" class="settings-field settings-field--full">
+            <mat-label>API Key</mat-label>
+            <input
+              matInput
+              [(ngModel)]="apiKey"
+              [type]="showApiKey ? 'text' : 'password'"
+              placeholder="Enter your Anthropic API key"
+            />
+            <button mat-icon-button matSuffix (click)="toggleApiKeyVisibility()" type="button" aria-label="Toggle API key visibility">
+              <mat-icon>{{ showApiKey ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="settings-field settings-field--full">
+            <mat-label>API URL</mat-label>
+            <input matInput [(ngModel)]="apiUrl" placeholder="http://localhost:8080/api" />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="settings-field settings-field--full">
+            <mat-label>Claude Model</mat-label>
+            <mat-select [(ngModel)]="selectedModel">
+              <mat-option *ngFor="let model of models" [value]="model">{{ model }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <div class="settings-field settings-field--row">
+            <button mat-stroked-button color="primary" (click)="testConnection()" [disabled]="connectionStatus === 'checking'">
+              <mat-icon>link</mat-icon>
+              Test Connection
+            </button>
+            <span class="connection-status" [class]="'connection-status--' + connectionStatus">
+              <span class="connection-status__dot"></span>
+              {{ connectionStatus === 'checking' ? 'Checking...' : connectionStatus === 'connected' ? 'Connected' : 'Disconnected' }}
+            </span>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- Appearance -->
+    <mat-card class="settings-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>palette</mat-icon>
+          Appearance
+        </mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="settings-card__fields">
+          <div class="settings-field settings-field--toggle">
+            <span class="settings-field__label">Dark theme</span>
+            <mat-slide-toggle [(ngModel)]="isDarkTheme" (ngModelChange)="toggleTheme()" color="primary"></mat-slide-toggle>
+          </div>
+
+          <mat-form-field appearance="outline" class="settings-field settings-field--full">
+            <mat-label>Default framework</mat-label>
+            <mat-select [(ngModel)]="defaultFramework">
+              <mat-option value="robotframework">Robot Framework</mat-option>
+              <mat-option value="jest">Jest</mat-option>
+              <mat-option value="cucumber">Cucumber</mat-option>
+              <mat-option value="newman">Newman</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- About -->
+    <mat-card class="settings-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>info</mat-icon>
+          About
+        </mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="about-content">
+          <h3 class="about-content__name">{{ appName }}</h3>
+          <p class="about-content__version">Version {{ appVersion }}</p>
+          <p class="about-content__description">{{ appDescription }}</p>
+          <mat-divider></mat-divider>
+          <h4 class="about-content__label">Supported frameworks</h4>
+          <ul class="about-content__frameworks">
+            <li *ngFor="let fw of supportedFrameworks">{{ fw }}</li>
+          </ul>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- Actions -->
+    <div class="settings__actions">
+      <button mat-raised-button color="primary" (click)="saveSettings()" [disabled]="isSaving">
+        <mat-spinner *ngIf="isSaving" diameter="20" class="settings__spinner"></mat-spinner>
+        <mat-icon *ngIf="!isSaving">save</mat-icon>
+        {{ isSaving ? 'Saving...' : 'Save Settings' }}
+      </button>
+      <button mat-stroked-button (click)="resetDefaults()" [disabled]="isSaving">
+        <mat-icon>restore</mat-icon>
+        Reset to Defaults
+      </button>
+    </div>
+  </div>
+</div>

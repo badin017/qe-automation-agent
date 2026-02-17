@@ -1,0 +1,68 @@
+<aside class="sidebar">
+  <!-- Brand -->
+  <div class="sidebar__brand">
+    <div class="sidebar__logo">
+      <span class="material-icons sidebar__logo-icon">psychology</span>
+    </div>
+    <div class="sidebar__brand-text">
+      <span class="sidebar__title">QE AI Tool</span>
+      <span class="sidebar__tagline">Intelligent Testing</span>
+    </div>
+  </div>
+
+  <!-- Divider -->
+  <div class="sidebar__divider"></div>
+
+  <!-- Navigation -->
+  <nav class="sidebar__nav">
+    <ul class="sidebar__list">
+      <li *ngFor="let item of navItems" class="sidebar__item">
+        <a
+          [routerLink]="item.route"
+          routerLinkActive="sidebar__link--active"
+          class="sidebar__link"
+        >
+          <span class="material-icons sidebar__link-icon">{{ item.icon }}</span>
+          <div class="sidebar__link-content">
+            <span class="sidebar__link-label">{{ item.label }}</span>
+            <span class="sidebar__link-desc">{{ item.description }}</span>
+          </div>
+        </a>
+      </li>
+    </ul>
+  </nav>
+
+  <!-- Spacer -->
+  <div class="sidebar__spacer"></div>
+
+  <!-- Theme Toggle -->
+  <button class="sidebar__theme-toggle" (click)="toggleTheme()">
+    <span class="material-icons">
+      {{ themeService.isDark() ? 'light_mode' : 'dark_mode' }}
+    </span>
+    <span class="sidebar__theme-label">
+      {{ themeService.isDark() ? 'Light Mode' : 'Dark Mode' }}
+    </span>
+  </button>
+
+  <!-- Bottom Navigation -->
+  <ul class="sidebar__list sidebar__list--bottom">
+    <li *ngFor="let item of bottomNavItems" class="sidebar__item">
+      <a
+        [routerLink]="item.route"
+        routerLinkActive="sidebar__link--active"
+        class="sidebar__link"
+      >
+        <span class="material-icons sidebar__link-icon">{{ item.icon }}</span>
+        <div class="sidebar__link-content">
+          <span class="sidebar__link-label">{{ item.label }}</span>
+        </div>
+      </a>
+    </li>
+  </ul>
+
+  <!-- Version -->
+  <div class="sidebar__footer">
+    <span class="sidebar__version">v{{ version }}</span>
+  </div>
+</aside>

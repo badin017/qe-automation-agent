@@ -1,0 +1,92 @@
+<div class="dashboard page">
+  <!-- Hero / Header -->
+  <header class="dashboard__hero">
+    <h1 class="dashboard__title">Welcome to QE AI Tool</h1>
+    <p class="dashboard__subtitle">{{ greeting }} — AI-Powered Quality Engineering Platform</p>
+    <span class="powered-badge">
+      <span class="powered-badge__dot"></span>
+      Powered by Claude
+    </span>
+  </header>
+
+  <!-- Stats Cards -->
+  <section class="dashboard__stats">
+    <article
+      *ngFor="let stat of stats; let i = index"
+      class="stat-card"
+      [class]="'stat-card--' + stat.color"
+      [style.animation-delay]="(i * 80) + 'ms'"
+    >
+      <div class="stat-card__icon">
+        <mat-icon>{{ stat.icon }}</mat-icon>
+      </div>
+      <div class="stat-card__content">
+        <span class="stat-card__value">{{ stat.value }}</span>
+        <span class="stat-card__label">{{ stat.label }}</span>
+      </div>
+      <div class="stat-card__gradient"></div>
+    </article>
+  </section>
+
+  <!-- Quick Actions -->
+  <section class="dashboard__section">
+    <h2 class="dashboard__section-title">Quick Actions</h2>
+    <div class="dashboard__actions">
+      <a
+        *ngFor="let action of quickActions"
+        [routerLink]="action.route"
+        class="action-card"
+      >
+        <div class="action-card__icon">
+          <mat-icon>{{ action.icon }}</mat-icon>
+        </div>
+        <div class="action-card__content">
+          <h3 class="action-card__title">{{ action.title }}</h3>
+          <p class="action-card__desc">{{ action.description }}</p>
+        </div>
+        <mat-icon class="action-card__arrow">arrow_forward</mat-icon>
+      </a>
+    </div>
+  </section>
+
+  <!-- Getting Started & Recent Activity -->
+  <div class="dashboard__two-col">
+    <!-- Getting Started -->
+    <section class="dashboard__section dashboard__section--half">
+      <h2 class="dashboard__section-title">Getting Started</h2>
+      <div class="getting-started">
+        <div
+          *ngFor="let step of gettingStartedSteps; let last = last"
+          class="getting-started__step"
+        >
+          <div class="getting-started__number">{{ step.step }}</div>
+          <div class="getting-started__content">
+            <h3 class="getting-started__title">{{ step.title }}</h3>
+            <p class="getting-started__desc">{{ step.description }}</p>
+          </div>
+          <div class="getting-started__connector" *ngIf="!last"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent Activity -->
+    <section class="dashboard__section dashboard__section--half">
+      <h2 class="dashboard__section-title">Recent Activity</h2>
+      <div class="recent-activity">
+        <article
+          *ngFor="let activity of recentActivity"
+          class="activity-item"
+        >
+          <div class="activity-item__icon">
+            <mat-icon>{{ activity.icon }}</mat-icon>
+          </div>
+          <div class="activity-item__content">
+            <h4 class="activity-item__title">{{ activity.title }}</h4>
+            <p class="activity-item__desc">{{ activity.description }}</p>
+            <span class="activity-item__time">{{ activity.time }}</span>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</div>

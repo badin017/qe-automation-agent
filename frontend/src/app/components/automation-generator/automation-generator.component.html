@@ -1,0 +1,347 @@
+<div class="page automation-generator">
+  <!-- Page Header -->
+  <header class="page-header">
+    <h1 class="page-header__title">
+      <mat-icon class="page-header__icon">code</mat-icon>
+      Automation Code Generator
+    </h1>
+    <p class="page-header__subtitle">
+      Generate automation test code for Robot Framework, Jest, Cucumber, or Newman. Describe your test scenarios and receive ready-to-run code.
+    </p>
+  </header>
+
+  <!-- Framework Selector Cards -->
+  <section class="framework-selector">
+    <button
+      *ngFor="let fw of frameworks"
+      type="button"
+      class="framework-card"
+      [class.framework-card--selected]="selectedFramework === fw.name"
+      [style.--framework-color]="fw.color"
+      (click)="selectFramework(fw.name)"
+    >
+      <div class="framework-card__icon" [style.background]="fw.color + '20'">
+        <mat-icon [style.color]="fw.color">{{ fw.icon }}</mat-icon>
+      </div>
+      <h3 class="framework-card__name">{{ fw.displayName }}</h3>
+      <p class="framework-card__desc">{{ fw.description }}</p>
+    </button>
+  </section>
+
+  <!-- Configuration Section (non-Postman) -->
+  <mat-card class="config-card" *ngIf="!isPostmanSelected()">
+    <mat-card-header>
+      <mat-card-title>Configuration</mat-card-title>
+      <mat-card-subtitle>Application URL, technology, and test scenarios</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <form class="config-form" (ngSubmit)="generateCode()">
+        <mat-form-field appearance="outline" class="config-field">
+          <mat-label>Application URL</mat-label>
+          <input matInput [(ngModel)]="applicationUrl" name="applicationUrl" placeholder="https://example.com" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field">
+          <mat-label>Technology</mat-label>
+          <mat-select [(ngModel)]="technology" name="technology">
+            <mat-option *ngFor="let opt of technologyOptions" [value]="opt.value">{{ opt.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field config-field--full config-field--textarea">
+          <mat-label>Test Scenarios</mat-label>
+          <textarea
+            matInput
+            [(ngModel)]="testScenarios"
+            name="testScenarios"
+            rows="8"
+            placeholder="Paste or describe your test scenarios here. Example:&#10;&#10;• Navigate to login page&#10;• Enter valid credentials&#10;• Click Login button&#10;• Verify user is redirected to dashboard"
+          ></textarea>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field config-field--full config-field--textarea">
+          <mat-label>Custom Prompt (optional)</mat-label>
+          <textarea
+            matInput
+            [(ngModel)]="customPrompt"
+            name="customPrompt"
+            rows="4"
+            placeholder="Example: Ensure scenarios include valid login, invalid username, invalid password, locked account, and navigation to homepage after success."
+          ></textarea>
+        </mat-form-field>
+
+        <div class="form-actions">
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="isLoading || !testScenarios?.trim()"
+          >
+            <mat-spinner *ngIf="isLoading" diameter="20" class="btn-spinner"></mat-spinner>
+            <mat-icon *ngIf="!isLoading">auto_awesome</mat-icon>
+            {{ isLoading ? 'Generating...' : 'Generate Code' }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="loadTemplate()"
+            [disabled]="isLoading"
+          >
+            <mat-icon>description</mat-icon>
+            Load Template
+          </button>
+        </div>
+      </form>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Postman Configuration Section -->
+  <mat-card class="config-card" *ngIf="isPostmanSelected()">
+    <mat-card-header>
+      <mat-card-title>
+        <mat-icon class="postman-title-icon" style="color: #ff6c37">api</mat-icon>
+        Postman Collection Generator
+      </mat-card-title>
+      <mat-card-subtitle>Provide an API endpoint or upload a Swagger/OpenAPI spec to generate test collections</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <!-- Input Type Toggle -->
+      <div class="postman-input-toggle">
+        <button
+          type="button"
+          class="toggle-btn"
+          [class.toggle-btn--active]="postmanInputType === 'endpoint'"
+          (click)="postmanInputType = 'endpoint'"
+        >
+          <mat-icon>link</mat-icon>
+          API Endpoint
+        </button>
+        <button
+          type="button"
+          class="toggle-btn"
+          [class.toggle-btn--active]="postmanInputType === 'swagger'"
+          (click)="postmanInputType = 'swagger'"
+        >
+          <mat-icon>description</mat-icon>
+          Swagger / OpenAPI
+        </button>
+      </div>
+
+      <!-- Endpoint Input Mode -->
+      <form class="config-form" *ngIf="postmanInputType === 'endpoint'" (ngSubmit)="generateCode()">
+        <mat-form-field appearance="outline" class="config-field">
+          <mat-label>API Endpoint URL</mat-label>
+          <input matInput [(ngModel)]="postmanEndpointUrl" name="postmanEndpointUrl"
+                 placeholder="https://api.example.com/v1/users" />
+          <mat-icon matSuffix>link</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field">
+          <mat-label>HTTP Method</mat-label>
+          <mat-select [(ngModel)]="postmanHttpMethod" name="postmanHttpMethod">
+            <mat-option *ngFor="let method of httpMethods" [value]="method">{{ method }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field config-field--full config-field--textarea">
+          <mat-label>Request Body (JSON) — optional</mat-label>
+          <textarea
+            matInput
+            [(ngModel)]="postmanRequestBody"
+            name="postmanRequestBody"
+            rows="5"
+            placeholder='{ "name": "John", "email": "john@example.com" }'
+          ></textarea>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field config-field--full config-field--textarea">
+          <mat-label>Additional Instructions — optional</mat-label>
+          <textarea
+            matInput
+            [(ngModel)]="postmanAdditionalInstructions"
+            name="postmanAdditionalInstructions"
+            rows="3"
+            placeholder="e.g., Include OAuth2 bearer token, test pagination, check rate limiting..."
+          ></textarea>
+        </mat-form-field>
+
+        <div class="form-actions">
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="isLoading || !postmanEndpointUrl?.trim()"
+          >
+            <mat-spinner *ngIf="isLoading" diameter="20" class="btn-spinner"></mat-spinner>
+            <mat-icon *ngIf="!isLoading">auto_awesome</mat-icon>
+            {{ isLoading ? 'Generating...' : 'Generate Postman Collection' }}
+          </button>
+        </div>
+      </form>
+
+      <!-- Swagger Input Mode -->
+      <form class="config-form" *ngIf="postmanInputType === 'swagger'" (ngSubmit)="generateCode()">
+        <!-- File Upload Area -->
+        <div class="swagger-upload config-field--full">
+          <div class="upload-zone" (click)="swaggerFileInput.click()">
+            <input
+              #swaggerFileInput
+              type="file"
+              accept=".json,.yaml,.yml"
+              (change)="onSwaggerFileSelected($event)"
+              hidden
+            />
+            <mat-icon class="upload-zone__icon">cloud_upload</mat-icon>
+            <p class="upload-zone__label" *ngIf="!swaggerFileName">
+              Click to upload <strong>swagger.json</strong> or <strong>openapi.yaml</strong>
+            </p>
+            <p class="upload-zone__label upload-zone__label--loaded" *ngIf="swaggerFileName">
+              <mat-icon>check_circle</mat-icon>
+              {{ swaggerFileName }}
+            </p>
+            <p class="upload-zone__hint">Supports JSON and YAML formats</p>
+          </div>
+        </div>
+
+        <mat-form-field appearance="outline" class="config-field config-field--full config-field--textarea">
+          <mat-label>Or paste Swagger/OpenAPI JSON here</mat-label>
+          <textarea
+            matInput
+            [(ngModel)]="postmanSwaggerJson"
+            name="postmanSwaggerJson"
+            rows="10"
+            placeholder='{ "openapi": "3.0.0", "info": { "title": "My API", ... }, "paths": { ... } }'
+          ></textarea>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field config-field--full">
+          <mat-label>Base URL Override — optional</mat-label>
+          <input matInput [(ngModel)]="postmanBaseUrl" name="postmanBaseUrl"
+                 placeholder="https://api.staging.example.com" />
+          <mat-icon matSuffix>dns</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="config-field config-field--full config-field--textarea">
+          <mat-label>Additional Instructions — optional</mat-label>
+          <textarea
+            matInput
+            [(ngModel)]="postmanAdditionalInstructions"
+            name="postmanAdditionalInstructions2"
+            rows="3"
+            placeholder="e.g., Focus on CRUD operations, include auth flow, test error responses..."
+          ></textarea>
+        </mat-form-field>
+
+        <div class="form-actions">
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="isLoading || !postmanSwaggerJson?.trim()"
+          >
+            <mat-spinner *ngIf="isLoading" diameter="20" class="btn-spinner"></mat-spinner>
+            <mat-icon *ngIf="!isLoading">auto_awesome</mat-icon>
+            {{ isLoading ? 'Generating...' : 'Generate Postman Collection' }}
+          </button>
+        </div>
+      </form>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Error Card -->
+  <div class="error-card" *ngIf="errorMessage && !isLoading">
+    <div class="error-card__icon">
+      <mat-icon>error_outline</mat-icon>
+    </div>
+    <div class="error-card__content">
+      <h3 class="error-card__title">Generation Failed</h3>
+      <p class="error-card__message">{{ errorMessage }}</p>
+    </div>
+    <button mat-flat-button color="primary" class="error-card__retry" (click)="retryGenerate()">
+      <mat-icon>refresh</mat-icon>
+      Retry
+    </button>
+  </div>
+
+  <!-- Success Banner -->
+  <div class="success-banner" *ngIf="showSuccess">
+    <mat-icon>check_circle</mat-icon>
+    <span>Automation code generated successfully</span>
+  </div>
+
+  <!-- Results Section -->
+  <section class="results-section" *ngIf="generatedCode">
+    <mat-card class="results-card">
+      <!-- Tab Bar -->
+      <mat-tab-group [selectedIndex]="getTabIndex()" (selectedIndexChange)="setActiveTabByIndex($event)" class="results-tabs">
+        <mat-tab label="Code">
+          <div class="code-tab-content">
+            <div class="code-header">
+              <span class="code-filename">
+                <mat-icon class="code-filename__icon">{{ selectedFramework === 'robotframework' ? 'code' : selectedFramework === 'jest' ? 'javascript' : selectedFramework === 'cucumber' ? 'eco' : 'api' }}</mat-icon>
+                {{ generatedCode.fileName || 'generated' + getFileExtension() }}
+              </span>
+              <div class="code-actions">
+                <button mat-icon-button matTooltip="Copy code" (click)="copyCode()">
+                  <mat-icon>content_copy</mat-icon>
+                </button>
+                <button mat-icon-button matTooltip="Download" (click)="downloadCode()">
+                  <mat-icon>download</mat-icon>
+                </button>
+              </div>
+            </div>
+            <div class="code-display">
+              <div class="line-numbers" *ngIf="getCodeLines().length">
+                <span *ngFor="let line of getCodeLines(); let i = index" class="line-number">{{ i + 1 }}</span>
+              </div>
+              <pre><code>{{ generatedCode.code }}</code></pre>
+            </div>
+          </div>
+        </mat-tab>
+        <mat-tab label="Setup Instructions">
+          <div class="setup-tab-content">
+            <div class="markdown-content" *ngIf="generatedCode.instructions">
+              <pre class="setup-instructions">{{ generatedCode.instructions }}</pre>
+            </div>
+            <div class="empty-state" *ngIf="!generatedCode.instructions">
+              <mat-icon class="empty-state__icon">info</mat-icon>
+              <p class="empty-state__text">No setup instructions provided.</p>
+            </div>
+          </div>
+        </mat-tab>
+        <mat-tab label="Dependencies">
+          <div class="dependencies-tab-content">
+            <div class="dependencies-list" *ngIf="generatedCode.dependencies?.length">
+              <mat-chip-set aria-label="Dependencies">
+                <mat-chip *ngFor="let dep of generatedCode.dependencies">{{ dep }}</mat-chip>
+              </mat-chip-set>
+              <div class="install-commands">
+                <p class="install-label">Install commands:</p>
+                <pre class="install-code">{{ getInstallCommands() }}</pre>
+              </div>
+            </div>
+            <div class="empty-state" *ngIf="!generatedCode.dependencies?.length">
+              <mat-icon class="empty-state__icon">extension</mat-icon>
+              <p class="empty-state__text">No dependencies listed.</p>
+            </div>
+          </div>
+        </mat-tab>
+      </mat-tab-group>
+    </mat-card>
+  </section>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" *ngIf="isLoading">
+    <mat-spinner diameter="48"></mat-spinner>
+    <div class="loading-steps">
+      <p class="loading-step" *ngFor="let step of loadingSteps; let i = index"
+        [class.loading-step--active]="i === loadingStep"
+        [class.loading-step--done]="i < loadingStep">
+        <mat-icon *ngIf="i < loadingStep">check_circle</mat-icon>
+        <span class="loading-dot" *ngIf="i === loadingStep"></span>
+        <mat-icon *ngIf="i > loadingStep" class="loading-step__pending">radio_button_unchecked</mat-icon>
+        {{ step }}
+      </p>
+    </div>
+  </div>
+</div>
